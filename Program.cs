@@ -29,6 +29,11 @@ try
     builder.Services.Configure<Invoqs.API.Models.EmailSettings>(
         builder.Configuration.GetSection("EmailSettings"));
 
+    // Configure PayrollSettings - Cyprus contribution rates and ceilings.
+    // Falls back to the defaults on the class when the section is absent.
+    builder.Services.Configure<Invoqs.API.Models.PayrollSettings>(
+        builder.Configuration.GetSection("PayrollSettings"));
+
     // Register services using extension methods
     builder.Services.AddDatabaseServices(builder.Configuration);
     builder.Services.AddValidationServices();

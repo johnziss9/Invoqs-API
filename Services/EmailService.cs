@@ -565,6 +565,79 @@ public class EmailService : IEmailService
             </html>";
     }
 
+    public async Task<EmailResponseDto> SendPayslipEmailAsync(PayslipDTO payslip, byte[] pdfData, List<string> recipientEmails)
+    {
+        try
+        {
+            _logger.LogInformation("Sending payslip email for Payslip ID: {PayslipId}", payslip?.Id);
+
+            if (payslip == null)
+                return new EmailResponseDto { Success = false, ErrorMessage = "Payslip not found" };
+
+            if (recipientEmails == null || !recipientEmails.Any() || recipientEmails.All(e => string.IsNullOrWhiteSpace(e)))
+                return new EmailResponseDto { Success = false, ErrorMessage = "No valid recipient emails provided" };
+
+            var emailMessage = new EmailMessageDto
+            {
+                ToEmail = recipientEmails[0],
+                ToName = payslip.EmployeeName,
+                BccEmails = recipientEmails.Skip(1).ToList(),
+                Subject = $"Κατάσταση Μισθοδοσίας - {payslip.PeriodDisplayName}",
+                HtmlBody = GeneratePayslipEmailHtml(payslip),
+                AttachmentData = pdfData,
+                AttachmentFileName = $"{payslip.PayslipNumber}.pdf"
+            };
+
+            return await SendEmailWithRetryAsync(emailMessage, 3);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send payslip email for Payslip ID: {PayslipId}", payslip?.Id);
+            return new EmailResponseDto { Success = false, ErrorMessage = $"Failed to send email: {ex.Message}" };
+        }
+    }
+
+    private string GeneratePayslipEmailHtml(PayslipDTO payslip)
+    {
+        return $@"
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset='utf-8'>
+                <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+                <style>
+                    body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }}
+                    .header {{ background-color: #3b82f6; color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }}
+                    .content {{ background-color: #f8f9fa; padding: 30px; border-radius: 0 0 8px 8px; }}
+                    .summary {{ background-color: white; padding: 20px; border-radius: 8px; margin: 20px 0; }}
+                    .row {{ display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e9ecef; }}
+                    .total {{ font-weight: bold; font-size: 1.1em; color: #198754; border-bottom: none; }}
+                    .footer {{ text-align: center; color: #6c757d; font-size: 0.85em; margin-top: 20px; }}
+                </style>
+            </head>
+            <body>
+                <div class='header'>
+                    <h2>Κατάσταση Μισθοδοσίας</h2>
+                    <p>{payslip.PeriodDisplayName}</p>
+                </div>
+                <div class='content'>
+                    <p>Αγαπητέ/ή {payslip.EmployeeName},</p>
+                    <p>Επισυνάπτεται η κατάσταση μισθοδοσίας σας για {payslip.PeriodDisplayName}.</p>
+                    <div class='summary'>
+                        <div class='row'><span>Μικτός Μισθός:</span><span>&euro;{payslip.BasicSalary:N2}</span></div>
+                        <div class='row'><span>Σύνολο Αποκοπών:</span><span>&euro;{payslip.TotalEmployeeDeductions:N2}</span></div>
+                        <div class='row total'><span>Καθαρές Απολαβές:</span><span>&euro;{payslip.TotalPayable:N2}</span></div>
+                    </div>
+                    <p>Για οποιαδήποτε απορία, επικοινωνήστε μαζί μας.</p>
+                </div>
+                <div class='footer'>
+                    <p>Αυτό είναι αυτοματοποιημένο email. Παρακαλώ μην απαντήσετε απευθείας.</p>
+                    <p>&copy; {DateTime.Now.Year} A. SAVVA SERVICES COMPANY LTD</p>
+                </div>
+            </body>
+            </html>";
+    }
+
     public async Task<EmailResponseDto> SendInvoiceCancelledEmailAsync(InvoiceDTO invoice)
     {
         try

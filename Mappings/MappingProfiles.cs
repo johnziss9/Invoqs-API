@@ -16,6 +16,71 @@ public class MappingProfiles : Profile
         CreateInvoiceMappings();
         CreateUserMappings();
         CreateReceiptMappings();
+        CreateEmployeeMappings();
+        CreatePayrollMappings();
+    }
+
+    private void CreateEmployeeMappings()
+    {
+        // Employee Entity -> EmployeeDTO. The year-to-date totals are filled in by
+        // EmployeeService after mapping, since they depend on the current calendar year.
+        CreateMap<Employee, EmployeeDTO>()
+            .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName))
+            .ForMember(dest => dest.TotalPayslips, opt => opt.Ignore())
+            .ForMember(dest => dest.PayslipsThisYear, opt => opt.Ignore())
+            .ForMember(dest => dest.YtdGross, opt => opt.Ignore())
+            .ForMember(dest => dest.YtdDeductions, opt => opt.Ignore())
+            .ForMember(dest => dest.YtdNet, opt => opt.Ignore())
+            .ForMember(dest => dest.YtdEmployerCost, opt => opt.Ignore());
+
+        CreateMap<Employee, EmployeeSummaryDTO>()
+            .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName));
+
+        CreateMap<CreateEmployeeDTO, Employee>()
+            .ForMember(dest => dest.Id, opt => opt.Ignore())
+            .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
+            .ForMember(dest => dest.UpdatedDate, opt => opt.Ignore())
+            .ForMember(dest => dest.IsDeleted, opt => opt.Ignore())
+            .ForMember(dest => dest.Payslips, opt => opt.Ignore());
+
+        CreateMap<UpdateEmployeeDTO, Employee>()
+            .ForMember(dest => dest.Id, opt => opt.Ignore())
+            .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
+            .ForMember(dest => dest.UpdatedDate, opt => opt.Ignore())
+            .ForMember(dest => dest.IsDeleted, opt => opt.Ignore())
+            .ForMember(dest => dest.Payslips, opt => opt.Ignore());
+    }
+
+    private void CreatePayrollMappings()
+    {
+        // Payslip Entity -> PayslipDTO, flattening the employee and run details.
+        CreateMap<Payslip, PayslipDTO>()
+            .ForMember(dest => dest.EmployeeName,
+                opt => opt.MapFrom(src => src.Employee != null ? src.Employee.FullName : string.Empty))
+            .ForMember(dest => dest.EmployeeIdCardNumber,
+                opt => opt.MapFrom(src => src.Employee != null ? src.Employee.IdCardNumber : string.Empty))
+            .ForMember(dest => dest.EmployeeSocialInsuranceNumber,
+                opt => opt.MapFrom(src => src.Employee != null ? src.Employee.SocialInsuranceNumber : string.Empty))
+            .ForMember(dest => dest.EmployeeEmail,
+                opt => opt.MapFrom(src => src.Employee != null ? src.Employee.Email : null))
+            .ForMember(dest => dest.PayrollRunNumber,
+                opt => opt.MapFrom(src => src.PayrollRun != null ? src.PayrollRun.RunNumber : string.Empty));
+
+        // PayrollRun Entity -> PayrollRunDTO. Run totals are calculated in PayrollService.
+        CreateMap<PayrollRun, PayrollRunDTO>()
+            .ForMember(dest => dest.Payslips,
+                opt => opt.MapFrom(src => src.Payslips.Where(p => !p.IsDeleted)))
+            .ForMember(dest => dest.PayslipCount, opt => opt.Ignore())
+            .ForMember(dest => dest.TotalGross, opt => opt.Ignore())
+            .ForMember(dest => dest.TotalEmployeeDeductions, opt => opt.Ignore())
+            .ForMember(dest => dest.TotalNet, opt => opt.Ignore())
+            .ForMember(dest => dest.TotalEmployerCost, opt => opt.Ignore());
+
+        CreateMap<PayrollRun, PayrollRunSummaryDTO>()
+            .ForMember(dest => dest.PayslipCount, opt => opt.Ignore())
+            .ForMember(dest => dest.TotalGross, opt => opt.Ignore())
+            .ForMember(dest => dest.TotalNet, opt => opt.Ignore())
+            .ForMember(dest => dest.TotalEmployerCost, opt => opt.Ignore());
     }
 
     private void CreateCustomerMappings()
