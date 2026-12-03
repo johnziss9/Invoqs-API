@@ -12,9 +12,6 @@ out/
 *.user
 *.suo
 
-# Entity Framework
-Migrations/
-
 # Configuration with secrets
 appsettings.Production.json
 appsettings.Development.json

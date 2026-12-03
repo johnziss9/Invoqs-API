@@ -6,6 +6,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- The test project lives inside this folder, so keep its sources out of this project's
+       default **/*.cs glob. -->
+  <ItemGroup>
+    <Compile Remove="Invoqs.API.Tests/**" />
+    <Content Remove="Invoqs.API.Tests/**" />
+    <None Remove="Invoqs.API.Tests/**" />
+    <EmbeddedResource Remove="Invoqs.API.Tests/**" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="AutoMapper" Version="15.0.1" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />

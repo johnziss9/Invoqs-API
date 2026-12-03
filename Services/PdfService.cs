@@ -1267,4 +1267,274 @@ public class PdfService : IPdfService
             _ => status.ToString()
         };
     }
+
+    public async Task<byte[]> GeneratePayslipPdfAsync(int payslipId)
+    {
+        try
+        {
+            var payslip = await _context.Payslips
+                .Include(p => p.Employee)
+                .Include(p => p.PayrollRun)
+                .FirstOrDefaultAsync(p => p.Id == payslipId && !p.IsDeleted);
+
+            if (payslip == null)
+                throw new InvalidOperationException($"Payslip with ID {payslipId} not found");
+
+            var pdfBytes = Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(2, Unit.Centimetre);
+                    page.PageColor(Colors.White);
+                    page.DefaultTextStyle(x => x.FontSize(10).FontFamily("Arial"));
+
+                    page.Header().Element(ComposePayslipHeader);
+                    page.Content().Element(c => ComposePayslipContent(c, payslip));
+                    page.Footer().AlignCenter().Text(x =>
+                    {
+                        x.Span("Σελίδα ");
+                        x.CurrentPageNumber();
+                        x.Span(" από ");
+                        x.TotalPages();
+                        x.Span(" • ");
+                        x.Span(DateTime.UtcNow.ToString("dd/MM/yy HH:mm"));
+                    });
+                });
+            }).GeneratePdf();
+
+            return pdfBytes;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error generating payslip PDF for ID: {PayslipId}", payslipId);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Same company block as the other documents, with the Α.Μ.Ε. employer registration number
+    /// that the payroll statement needs and the invoices do not.
+    /// </summary>
+    private void ComposePayslipHeader(IContainer container)
+    {
+        container.Row(row =>
+        {
+            row.RelativeItem().Column(column =>
+            {
+                column.Item().Height(60).Image("wwwroot/images/company_logo.jpeg");
+                column.Item().PaddingTop(5).Text("A. SAVVA SERVICES COMPANY LTD").FontSize(8).SemiBold();
+                column.Item().Text("Α.Μ.Ε. 3584987/4/5224").FontSize(8);
+                column.Item().PaddingTop(5).Text("Ανδρέα Παναγίδη, 5").FontSize(8);
+                column.Item().Text("Αραδίππου, 7103, Λάρνακα, Κύπρος").FontSize(8);
+                column.Item().Text("Phone: +357 99576190").FontSize(8);
+                column.Item().Text("Email: antreasforklift@gmail.com").FontSize(8);
+                column.Item().Text("VAT: CY60172438U").FontSize(8);
+            });
+        });
+    }
+
+    /// <summary>
+    /// Reproduces the client's own payslip layout: three labelled sections side by side
+    /// (Απολαβές / Εργοδοτικές Εισφορές / Αποκοπές υπαλλήλων), their totals row, then the net
+    /// block and a signature footer.
+    /// </summary>
+    private void ComposePayslipContent(IContainer container, Payslip payslip)
+    {
+        var monthName = GreekMonths.Name(payslip.Month).ToUpperInvariant();
+
+        container.PaddingVertical(20).Column(column =>
+        {
+            column.Spacing(12);
+
+            column.Item().AlignCenter().Text("ΚΑΤΑΣΤΑΣΗ ΜΙΣΘΟΔΟΣΙΑΣ").FontSize(18).SemiBold();
+            column.Item().AlignCenter().Text($"ΓΙΑ ΤΟΝ ΜΗΝΑ: {monthName} {payslip.Year}").FontSize(12);
+
+            if (payslip.Status == PayslipStatus.Cancelled)
+            {
+                column.Item().AlignCenter().Text("ΑΚΥΡΩΜΕΝΗ")
+                    .FontSize(14).SemiBold().FontColor(Colors.Red.Darken1);
+            }
+
+            // Employee block
+            column.Item().PaddingTop(5).Row(row =>
+            {
+                row.RelativeItem().Column(col =>
+                {
+                    col.Item().Text(payslip.Employee.FullName).FontSize(11).SemiBold();
+                    col.Item().Text($"Α.Δ.Τ. {payslip.Employee.IdCardNumber}").FontSize(9);
+                    col.Item().Text($"Α.Κ.Α. {payslip.Employee.SocialInsuranceNumber}").FontSize(9);
+                });
+
+                row.AutoItem().Column(col =>
+                {
+                    col.Item().AlignRight().Text($"Αρ. {payslip.PayslipNumber}").FontSize(9);
+                    col.Item().AlignRight().Text(payslip.CreatedDate.ToString("dd/MM/yyyy")).FontSize(9);
+                });
+            });
+
+            column.Item().LineHorizontal(1).LineColor(Colors.Grey.Medium);
+
+            // The three sections, as label/value pairs side by side.
+            column.Item().Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
+                {
+                    columns.RelativeColumn(2.2f);   // Απολαβές label
+                    columns.RelativeColumn(1.1f);   // Απολαβές value
+                    columns.RelativeColumn(2.6f);   // Εργοδοτικές Εισφορές label
+                    columns.RelativeColumn(1.1f);   // Εργοδοτικές Εισφορές value
+                    columns.RelativeColumn(2.4f);   // Αποκοπές label
+                    columns.RelativeColumn(1.1f);   // Αποκοπές value
+                });
+
+                table.Header(header =>
+                {
+                    header.Cell().ColumnSpan(2).Element(SectionStyle).Text("Απολαβές").FontSize(9).SemiBold();
+                    header.Cell().ColumnSpan(2).Element(SectionStyle).Text("Εργοδοτικές Εισφορές").FontSize(9).SemiBold();
+                    header.Cell().ColumnSpan(2).Element(SectionStyle).Text("Αποκοπές υπαλλήλων").FontSize(9).SemiBold();
+
+                    static IContainer SectionStyle(IContainer c) =>
+                        c.Background(Colors.Grey.Lighten3)
+                         .BorderBottom(1).BorderColor(Colors.Grey.Medium)
+                         .PaddingVertical(4).PaddingHorizontal(3);
+                });
+
+                // Row 1
+                AddCell(table, "Βασικός Μισθός");
+                AddAmount(table, payslip.BasicSalary);
+                AddCell(table, Rated("Ταμείο Αδειών", payslip.HolidayFundRate));
+                AddAmount(table, payslip.HolidayFund);
+                AddCell(table, Rated("Ταμείο Κοιν.Ασφαλίσεων", payslip.SocialInsuranceEmployeeRate));
+                AddAmount(table, payslip.SocialInsuranceEmployee);
+
+                // Row 2. Absence days and income tax are deliberately left blank: the client does
+                // not use them, and no formula for either was ever supplied.
+                AddCell(table, "Μέρες απουσίας");
+                AddCell(table, payslip.DaysAbsent > 0 ? payslip.DaysAbsent.ToString() : string.Empty, alignRight: true);
+                AddCell(table, Rated("Ταμείο Κοιν.Ασφαλίσεων", payslip.SocialInsuranceEmployerRate));
+                AddAmount(table, payslip.SocialInsuranceEmployer);
+                AddCell(table, "Φόρος Εισοδήματος");
+                AddCell(table, string.Empty, alignRight: true);
+
+                // Row 3
+                AddCell(table, string.Empty);
+                AddCell(table, string.Empty);
+                AddCell(table, Rated("Σχέδιο Υγείας", payslip.GhsEmployerRate));
+                AddAmount(table, payslip.GhsEmployer);
+                AddCell(table, Rated("Σχέδιο Υγείας", payslip.GhsEmployeeRate));
+                AddAmount(table, payslip.GhsEmployee);
+
+                // Row 4
+                AddCell(table, string.Empty);
+                AddCell(table, string.Empty);
+                AddCell(table, Rated("Ταμείο Κοινωνικής Συνοχής", payslip.SocialCohesionRate));
+                AddAmount(table, payslip.SocialCohesion);
+                AddCell(table, string.Empty);
+                AddCell(table, string.Empty);
+
+                // Row 5
+                AddCell(table, string.Empty);
+                AddCell(table, string.Empty);
+                AddCell(table, Rated("Ταμείο Πλεονάζοντος Προσωπικού", payslip.RedundancyRate));
+                AddAmount(table, payslip.Redundancy);
+                AddCell(table, string.Empty);
+                AddCell(table, string.Empty);
+
+                // Row 6
+                AddCell(table, string.Empty);
+                AddCell(table, string.Empty);
+                AddCell(table, Rated("Ταμείο Βιομηχανικής Κατάρτισης", payslip.IndustrialTrainingRate));
+                AddAmount(table, payslip.IndustrialTraining);
+                AddCell(table, string.Empty);
+                AddCell(table, string.Empty);
+
+                // Totals
+                AddTotalLabel(table, "ΣΥΝΟΛΟ ΑΠΟΛΑΒΩΝ");
+                AddTotalAmount(table, payslip.BasicSalary);
+                AddTotalLabel(table, "ΣΥΝΟΛΟ ΕΙΣΦΟΡΩΝ");
+                AddTotalAmount(table, payslip.TotalEmployerContributions);
+                AddTotalLabel(table, "ΣΥΝΟΛΟ ΑΠΟΚΟΠΩΝ");
+                AddTotalAmount(table, payslip.TotalEmployeeDeductions);
+            });
+
+            // Net block
+            column.Item().PaddingTop(10).AlignRight().Column(totals =>
+            {
+                totals.Item().Row(r =>
+                {
+                    r.AutoItem().Width(170).Text("ΚΑΘΑΡΕΣ ΑΠΟΛΑΒΕΣ:").FontSize(10).SemiBold();
+                    r.AutoItem().Width(90).AlignRight().Text($"€{payslip.NetPay:N2}").FontSize(10).SemiBold();
+                });
+
+                totals.Item().Row(r =>
+                {
+                    r.AutoItem().Width(170).Text("ΟΔΟΙΠΟΡΙΚΑ:").FontSize(10);
+                    r.AutoItem().Width(90).AlignRight()
+                        .Text(payslip.TravelAllowance > 0 ? $"€{payslip.TravelAllowance:N2}" : string.Empty).FontSize(10);
+                });
+
+                totals.Item().PaddingTop(4).Row(r =>
+                {
+                    r.AutoItem().Width(170).Text("ΟΛΙΚΟ ΠΛΗΡΩΤΕΟ ΠΟΣΟ:")
+                        .FontSize(12).SemiBold().FontColor(Colors.Green.Darken2);
+                    r.AutoItem().Width(90).AlignRight().Text($"€{payslip.TotalPayable:N2}")
+                        .FontSize(12).SemiBold().FontColor(Colors.Green.Darken2);
+                });
+            });
+
+            if (payslip.Status == PayslipStatus.Cancelled && !string.IsNullOrWhiteSpace(payslip.CancellationReason))
+            {
+                column.Item().PaddingTop(10).Text($"Λόγος ακύρωσης: {payslip.CancellationReason}")
+                    .FontSize(9).FontColor(Colors.Red.Darken1);
+            }
+
+            // Signature footer, matching the client's own payslip.
+            column.Item().PaddingTop(35).Row(row =>
+            {
+                row.RelativeItem().Column(col =>
+                {
+                    col.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
+                    col.Item().PaddingTop(3).Text("ΗΜΕΡΟΜΗΝΙΑ").FontSize(8);
+                });
+
+                row.ConstantItem(40);
+
+                row.RelativeItem().Column(col =>
+                {
+                    col.Item().LineHorizontal(1).LineColor(Colors.Grey.Darken1);
+                    col.Item().PaddingTop(3).Text("ΥΠΟΓΡΑΦΗ ΥΠΑΛΛΗΛΟΥ").FontSize(8);
+                });
+            });
+        });
+
+        static string Rated(string label, decimal rate) => $"{label} {rate:0.00}%";
+
+        static void AddCell(TableDescriptor table, string text, bool alignRight = false)
+        {
+            var cell = table.Cell().Element(BodyStyle);
+            if (alignRight) cell = cell.AlignRight();
+            cell.Text(text).FontSize(8);
+        }
+
+        static void AddAmount(TableDescriptor table, decimal amount)
+        {
+            table.Cell().Element(BodyStyle).AlignRight()
+                .Text(amount > 0 ? $"{amount:N2}" : string.Empty).FontSize(8);
+        }
+
+        static void AddTotalLabel(TableDescriptor table, string text) =>
+            table.Cell().Element(TotalStyle).Text(text).FontSize(8).SemiBold();
+
+        static void AddTotalAmount(TableDescriptor table, decimal amount) =>
+            table.Cell().Element(TotalStyle).AlignRight().Text($"{amount:N2}").FontSize(8).SemiBold();
+
+        static IContainer BodyStyle(IContainer c) =>
+            c.BorderBottom(1).BorderColor(Colors.Grey.Lighten3).PaddingVertical(3).PaddingHorizontal(3);
+
+        static IContainer TotalStyle(IContainer c) =>
+            c.BorderTop(1).BorderColor(Colors.Grey.Medium)
+             .Background(Colors.Grey.Lighten4)
+             .PaddingVertical(4).PaddingHorizontal(3);
+    }
 }

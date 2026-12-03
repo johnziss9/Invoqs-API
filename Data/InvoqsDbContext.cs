@@ -22,6 +22,9 @@ public class InvoqsDbContext : DbContext
     public DbSet<CustomerStatement> CustomerStatements { get; set; }
     public DbSet<BulkEmailLog> BulkEmailLogs { get; set; }
     public DbSet<BulkEmailRecipient> BulkEmailRecipients { get; set; }
+    public DbSet<Employee> Employees { get; set; }
+    public DbSet<PayrollRun> PayrollRuns { get; set; }
+    public DbSet<Payslip> Payslips { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -222,6 +225,69 @@ public class InvoqsDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(r => r.CustomerId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Configure Employee entity
+        modelBuilder.Entity<Employee>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.FirstName).HasMaxLength(100);
+            entity.Property(e => e.LastName).HasMaxLength(100);
+            entity.Property(e => e.IdCardNumber).HasMaxLength(50);
+            entity.Property(e => e.SocialInsuranceNumber).HasMaxLength(50);
+            entity.Property(e => e.Email).HasMaxLength(255);
+            entity.Property(e => e.Phone).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(e => e.SocialInsuranceNumber);
+
+            // Soft delete global query filter
+            entity.HasQueryFilter(e => !e.IsDeleted);
+        });
+
+        // Configure PayrollRun entity
+        modelBuilder.Entity<PayrollRun>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.RunNumber).HasMaxLength(50);
+            entity.Property(e => e.CreatedDate).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(e => e.RunNumber).IsUnique();
+
+            // Only one live run per month. Filtered so a deleted run does not block a new one.
+            entity.HasIndex(e => new { e.Year, e.Month })
+                  .IsUnique()
+                  .HasFilter("\"IsDeleted\" = false");
+
+            // Soft delete global query filter
+            entity.HasQueryFilter(e => !e.IsDeleted);
+        });
+
+        // Configure Payslip entity
+        modelBuilder.Entity<Payslip>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PayslipNumber).HasMaxLength(50);
+            entity.Property(e => e.CancellationReason).HasMaxLength(500);
+            entity.Property(e => e.CreatedDate).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.Status).HasConversion<int>();
+
+            entity.HasIndex(e => e.PayslipNumber).IsUnique();
+            entity.HasIndex(e => new { e.Year, e.Month });
+            entity.HasIndex(e => e.EmployeeId);
+
+            entity.HasOne(p => p.Employee)
+                  .WithMany(e => e.Payslips)
+                  .HasForeignKey(p => p.EmployeeId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(p => p.PayrollRun)
+                  .WithMany(r => r.Payslips)
+                  .HasForeignKey(p => p.PayrollRunId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            // Soft delete global query filter
+            entity.HasQueryFilter(e => !e.IsDeleted);
         });
     }
 

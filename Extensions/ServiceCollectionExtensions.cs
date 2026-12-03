@@ -49,6 +49,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MarkInvoiceAsPaidValidator>();
         services.AddScoped<RecordPaymentValidator>();
         services.AddScoped<LoginUserValidator>();
+        services.AddScoped<CreateEmployeeValidator>();
+        services.AddScoped<UpdateEmployeeValidator>();
+        services.AddScoped<CreatePayrollRunValidator>();
+        services.AddScoped<UpdatePayslipValidator>();
+        services.AddScoped<CancelPayslipValidator>();
 
         return services;
     }
@@ -82,6 +87,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICustomerStatementService, CustomerStatementService>();
         services.AddScoped<IEmailService, EmailService>();
         services.AddScoped<IBulkEmailLogService, BulkEmailLogService>();
+        services.AddScoped<IEmployeeService, EmployeeService>();
+        services.AddScoped<IPayrollService, PayrollService>();
 
         return services;
     }
