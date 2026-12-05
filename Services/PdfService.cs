@@ -1403,16 +1403,16 @@ public class PdfService : IPdfService
                 // Row 1
                 AddCell(table, "Βασικός Μισθός");
                 AddAmount(table, payslip.BasicSalary);
-                AddCell(table, Rated("Ταμείο Αδειών", payslip.HolidayFundRate));
+                AddCell(table, "Ταμείο Αδειών");
                 AddAmount(table, payslip.HolidayFund);
-                AddCell(table, Rated("Ταμείο Κοιν.Ασφαλίσεων", payslip.SocialInsuranceEmployeeRate));
+                AddCell(table, "Ταμείο Κοιν.Ασφαλίσεων");
                 AddAmount(table, payslip.SocialInsuranceEmployee);
 
                 // Row 2. Absence days and income tax are deliberately left blank: the client does
                 // not use them, and no formula for either was ever supplied.
                 AddCell(table, "Μέρες απουσίας");
                 AddCell(table, payslip.DaysAbsent > 0 ? payslip.DaysAbsent.ToString() : string.Empty, alignRight: true);
-                AddCell(table, Rated("Ταμείο Κοιν.Ασφαλίσεων", payslip.SocialInsuranceEmployerRate));
+                AddCell(table, "Ταμείο Κοιν.Ασφαλίσεων");
                 AddAmount(table, payslip.SocialInsuranceEmployer);
                 AddCell(table, "Φόρος Εισοδήματος");
                 AddCell(table, string.Empty, alignRight: true);
@@ -1420,15 +1420,15 @@ public class PdfService : IPdfService
                 // Row 3
                 AddCell(table, string.Empty);
                 AddCell(table, string.Empty);
-                AddCell(table, Rated("Σχέδιο Υγείας", payslip.GhsEmployerRate));
+                AddCell(table, "Σχέδιο Υγείας");
                 AddAmount(table, payslip.GhsEmployer);
-                AddCell(table, Rated("Σχέδιο Υγείας", payslip.GhsEmployeeRate));
+                AddCell(table, "Σχέδιο Υγείας");
                 AddAmount(table, payslip.GhsEmployee);
 
                 // Row 4
                 AddCell(table, string.Empty);
                 AddCell(table, string.Empty);
-                AddCell(table, Rated("Ταμείο Κοινωνικής Συνοχής", payslip.SocialCohesionRate));
+                AddCell(table, "Ταμείο Κοινωνικής Συνοχής");
                 AddAmount(table, payslip.SocialCohesion);
                 AddCell(table, string.Empty);
                 AddCell(table, string.Empty);
@@ -1436,7 +1436,7 @@ public class PdfService : IPdfService
                 // Row 5
                 AddCell(table, string.Empty);
                 AddCell(table, string.Empty);
-                AddCell(table, Rated("Ταμείο Πλεονάζοντος Προσωπικού", payslip.RedundancyRate));
+                AddCell(table, "Ταμείο Πλεονάζοντος Προσωπικού");
                 AddAmount(table, payslip.Redundancy);
                 AddCell(table, string.Empty);
                 AddCell(table, string.Empty);
@@ -1444,7 +1444,7 @@ public class PdfService : IPdfService
                 // Row 6
                 AddCell(table, string.Empty);
                 AddCell(table, string.Empty);
-                AddCell(table, Rated("Ταμείο Βιομηχανικής Κατάρτισης", payslip.IndustrialTrainingRate));
+                AddCell(table, "Ταμείο Βιομηχανικής Κατάρτισης");
                 AddAmount(table, payslip.IndustrialTraining);
                 AddCell(table, string.Empty);
                 AddCell(table, string.Empty);
@@ -1507,8 +1507,6 @@ public class PdfService : IPdfService
                 });
             });
         });
-
-        static string Rated(string label, decimal rate) => $"{label} {rate:0.00}%";
 
         static void AddCell(TableDescriptor table, string text, bool alignRight = false)
         {
