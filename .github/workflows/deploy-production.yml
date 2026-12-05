@@ -27,6 +27,7 @@ jobs:
           host: ${{ secrets.LINODE_IP }}
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 30m
           script: |
             cd /root/Invoqs-Deployment
             ./deploy-production.sh api ${{ github.event.inputs.version }}
