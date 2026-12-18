@@ -74,8 +74,16 @@ Apply per database, from this folder, before deploying the code:
 dotnet ef database update --connection "Host=...;Port=...;Database=...;Username=...;Password=..."
 ```
 
-Postgres ports: staging **5433**, prod **5432**. Migration first, code second, each
-environment. `Documents/payroll-migration.sql` is an idempotent script of every migration
+Postgres ports: staging **5433**, prod **5432**. The full checklist for a change that adds
+a migration, in order:
+
+1. Apply to the staging database
+2. Merge to `staging`, which auto-deploys
+3. Test on staging
+4. Apply to the prod database
+5. Run the Deploy to Production workflow, API before client
+
+Migration first, code second, each environment. `Documents/payroll-migration.sql` is an idempotent script of every migration
 if you would rather run SQL directly.
 
 ## Gotchas
