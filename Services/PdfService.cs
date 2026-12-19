@@ -1280,6 +1280,13 @@ public class PdfService : IPdfService
             if (payslip == null)
                 throw new InvalidOperationException($"Payslip with ID {payslipId} not found");
 
+            // A draft is still editable, so a PDF of one would look final while its figures can
+            // still change. Guarding here rather than only in the UI covers the send path too,
+            // which generates the PDF through this method.
+            if (payslip.Status == PayslipStatus.Draft)
+                throw new InvalidOperationException(
+                    "Η μισθοδοσία είναι πρόχειρη. Εκδώστε την πρώτα για να κατεβάσετε το PDF.");
+
             var pdfBytes = Document.Create(container =>
             {
                 container.Page(page =>
