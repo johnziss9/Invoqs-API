@@ -381,6 +381,13 @@ public class PayrollService : IPayrollService
             if (payslip.Status == PayslipStatus.Cancelled)
                 throw new InvalidOperationException("Η μισθοδοσία έχει ακυρωθεί και δεν μπορεί να σταλεί");
 
+            // A draft is still editable, so it must be issued before it can go to the employee.
+            // Sending used to issue it implicitly; it is now an explicit step, so that nothing
+            // whose figures can still change ever reaches them.
+            if (payslip.Status == PayslipStatus.Draft)
+                throw new InvalidOperationException(
+                    "Η μισθοδοσία είναι πρόχειρη. Εκδώστε την πρώτα για να σταλεί στον υπάλληλο.");
+
             var recipients = recipientEmails?.Where(e => !string.IsNullOrWhiteSpace(e)).ToList();
             if (recipients == null || !recipients.Any())
             {
@@ -400,14 +407,6 @@ public class PayrollService : IPayrollService
 
             payslip.IsSent = true;
             payslip.SentDate = DateTime.UtcNow;
-
-            // Sending counts as issuing: it has left the building, so the figures are now frozen.
-            if (payslip.Status == PayslipStatus.Draft)
-            {
-                payslip.Status = PayslipStatus.Issued;
-                payslip.IssuedDate = DateTime.UtcNow;
-            }
-
             payslip.UpdatedDate = DateTime.UtcNow;
             await _context.SaveChangesAsync();
 
